@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>...</title>
+
+  <!-- Опциональный Google Fonts: Space Mono (моноширинный, тонкая эстетика) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ============================================================
+       ОБЩИЕ СТИЛИ — минимализм в духе "Black Space" из Omori:
+       пустота, тонкая типографика, редкие акценты, тишина.
+       ============================================================ */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: 'Space Mono', 'Courier New', monospace;
+      background: #000;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Каждый этап — полноэкранный слой. Переключение через opacity. */
+    .stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease-in-out; /* плавные переходы ~1.2s */
+    }
+
+    .stage.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Слой полного затемнения между этапами (чёрный кадр) */
+    #fader {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 1.2s ease-in-out;
+      z-index: 100;
+    }
+
+    #fader.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ============================================================
+       ЭТАП 1 — белый экран с кнопкой "Начать"
+       ============================================================ */
+    #stage1 {
+      background: #fff;
+    }
+
+    #startBtn {
+      font-family: inherit;
+      font-size: clamp(1rem, 2.5vw, 1.4rem);
+      letter-spacing: 0.35em;
+      text-indent: 0.35em; /* компенсация letter-spacing для центровки */
+      color: #000;
+      background: transparent;
+      border: none;
+      padding: 1rem 2rem;
+      cursor: pointer;
+      position: relative;
+      opacity: 0.85;
+      transition: opacity 0.4s ease;
+    }
+
+    /* Тонкое подчёркивание, выезжающее при наведении */
+    #startBtn::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: 0.4rem;
+      width: 0;
+      height: 1px;
+      background: #000;
+      transition: width 0.4s ease, left 0.4s ease;
+    }
+
+    #startBtn:hover {
+      opacity: 1;
+    }
+
+    #startBtn:hover::after {
+      width: 70%;
+      left: 15%;
+    }
+
+    /* ============================================================
+       ЭТАП 2 — чёрный экран с вводом кода
+       ============================================================ */
+    #stage2 {
+      background: #000;
+    }
+
+    #codeInput {
+      font-family: inherit;
+      font-size: clamp(1.4rem, 5vw, 2.2rem);
+      letter-spacing: 0.6em;
+      text-indent: 0.6em;
+      text-align: center;
+      color: #fff;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+      outline: none;
+      padding: 0.6rem 0;
+      width: min(80vw, 22rem);
+      caret-color: #fff;
+      transition: border-color 0.4s ease;
+    }
+
+    #codeInput:focus {
+      border-bottom-color: rgba(255, 255, 255, 0.6);
+    }
+
+    #codeInput::placeholder {
+      color: rgba(255, 255, 255, 0.18);
+    }
+
+    /* Анимация "тряски" при неверном коде */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-10px); }
+      40% { transform: translateX(10px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .shake {
+      animation: shake 0.45s ease;
+    }
+
+    /* ============================================================
+       ЭТАП 3 — финальный экран с фото-карточкой
+       ============================================================ */
+    #stage3 {
+      background: #000;
+      gap: 2rem;
+      padding: 1.5rem;
+    }
+
+    /* Контейнер с перспективой для 3D-переворота */
+    .card-scene {
+      perspective: 1200px;
+      width: min(80vw, 24rem);
+    }
+
+    /* Сама карточка: появляется с fade-in + scale 0.9 → 1 */
+    .card {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      transform-style: preserve-3d;
+      transition: transform 0.9s ease-in-out; /* переворот ~0.9s */
+      opacity: 0;
+      transform: scale(0.9);
+    }
+
+    /* Состояние "проявилась" */
+    .card.revealed {
+      opacity: 1;
+      transform: scale(1);
+      transition: opacity 1.4s ease-in-out, transform 1.4s ease-in-out;
+    }
+
+    /* Состояние "перевёрнута" */
+    .card.flipped {
+      transform: scale(1) rotateY(180deg);
+      transition: transform 0.9s ease-in-out;
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 4px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Лицевая сторона — фото */
+    .card-front img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Обратная сторона — ссылка на YouTube */
+    .card-back {
+      transform: rotateY(180deg);
+      background: #0a0a0a;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .card-back a {
+      color: #fff;
+      font-size: clamp(0.85rem, 2vw, 1rem);
+      letter-spacing: 0.15em;
+      text-decoration: none;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.4);
+      padding-bottom: 2px;
+      transition: opacity 0.3s ease;
+      opacity: 0.85;
+      text-align: center;
+      max-width: 85%;
+      word-break: break-all;
+    }
+
+    .card-back a:hover {
+      opacity: 1;
+    }
+
+    /* Блок со ссылкой-текстом и кнопкой "Скопировать" */
+    #linkBox {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: min(90vw, 30rem);
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1s ease-in-out, transform 1s ease-in-out;
+    }
+
+    #linkBox.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #linkText {
+      color: rgba(255, 255, 255, 0.6);
+      font-size: clamp(0.75rem, 2vw, 0.9rem);
+      word-break: break-all;
+      text-align: center;
+    }
+
+    #copyBtn {
+      font-family: inherit;
+      font-size: 0.8rem;
+      letter-spacing: 0.1em;
+      color: #fff;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 2px;
+      padding: 0.45rem 1rem;
+      cursor: pointer;
+      transition: border-color 0.3s ease, opacity 0.3s ease;
+      opacity: 0.85;
+      white-space: nowrap;
+    }
+
+    #copyBtn:hover {
+      opacity: 1;
+      border-color: rgba(255, 255, 255, 0.7);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Фоновая музыка (файл положи рядом с index.html) -->
+  <audio id="bgMusic" src="./music.mp3" loop preload="auto"></audio>
+
+  <!-- ЭТАП 1: белый экран -->
+  <section class="stage active" id="stage1" aria-label="Начало">
+    <button id="startBtn" type="button">НАЧАТЬ</button>
+  </section>
+
+  <!-- ЭТАП 2: чёрный экран, ввод кода -->
+  <section class="stage" id="stage2" aria-label="Ввод кода">
+    <input
+      id="codeInput"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="8"
+      placeholder="••••••••"
+      aria-label="Введите код"
+    />
+  </section>
+
+  <!-- ЭТАП 3: финал -->
+  <section class="stage" id="stage3" aria-label="Поздравление">
+    <div class="card-scene">
+      <div class="card" id="card">
+        <div class="card-face card-front">
+          <img src="./photo.jpg" alt="Групповое фото друзей" />
+        </div>
+        <div class="card-face card-back">
+          <a id="youtubeLink" href="#" target="_blank" rel="noopener noreferrer">СМОТРЕТЬ →</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="linkBox">
+      <span id="linkText"></span>
+      <button id="copyBtn" type="button">Скопировать</button>
+    </div>
+  </section>
+
+  <!-- Слой затемнения для переходов -->
+  <div id="fader"></div>
+
+  <script>
+    /* ============================================================
+       НАСТРОЙКИ — меняй значения здесь
+       ============================================================ */
+    const CORRECT_CODE = "12345678";                                  // правильный 8-значный код
+    const YOUTUBE_LINK = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"; // ссылка на видео (значение по умолчанию — замени на свою)
+    const MUSIC_SRC    = "./music.mp3";                               // фоновая музыка
+    const REVEAL_SRC   = "./reveal.mp3";                              // звуковой эффект на этапе 3
+    const PHOTO_SRC    = "./photo.jpg";                               // групповое фото
+    const START_TEXT   = "НАЧАТЬ";                                    // текст кнопки на этапе 1
+    const FLIP_DELAY   = 2500;                                        // задержка до переворота карточки, мс (2.5 c)
+    const FADE_MS      = 1200;                                        // длительность затемнения между этапами, мс
+
+    /* ============================================================
+       ЭЛЕМЕНТЫ
+       ============================================================ */
+    const stage1    = document.getElementById("stage1");
+    const stage2    = document.getElementById("stage2");
+    const stage3    = document.getElementById("stage3");
+    const fader     = document.getElementById("fader");
+    const startBtn  = document.getElementById("startBtn");
+    const codeInput = document.getElementById("codeInput");
+    const card      = document.getElementById("card");
+    const linkBox   = document.getElementById("linkBox");
+    const linkText  = document.getElementById("linkText");
+    const copyBtn   = document.getElementById("copyBtn");
+    const ytLink    = document.getElementById("youtubeLink");
+    const bgMusic   = document.getElementById("bgMusic");
+    const photoImg  = document.querySelector(".card-front img");
+
+    // Применяем константы к разметке
+    startBtn.textContent = START_TEXT;
+    bgMusic.src          = MUSIC_SRC;
+    photoImg.src         = PHOTO_SRC;
+    ytLink.href          = YOUTUBE_LINK;
+    linkText.textContent = YOUTUBE_LINK;
+
+    /* ============================================================
+       ПЕРЕХОД МЕЖДУ ЭТАПАМИ
+       Схема: затемнение до чёрного → смена активного этапа →
+       осветление. Между стадиями всегда полностью чёрный кадр.
+       ============================================================ */
+    function transition(fromStage, toStage, afterShow) {
+      fader.classList.add("visible");          // затемняем экран
+
+      setTimeout(() => {
+        fromStage.classList.remove("active");  // прячем старый этап
+        toStage.classList.add("active");       // показываем новый (под затемнением)
+
+        setTimeout(() => {
+          fader.classList.remove("visible");   // осветляем
+          if (typeof afterShow === "function") {
+            // Колбэк вызывается, когда новый этап полностью виден
+            setTimeout(afterShow, FADE_MS);
+          }
+        }, 100);
+      }, FADE_MS);
+    }
+
+    /* ============================================================
+       ЭТАП 1 → ЭТАП 2
+       Клик по "Начать": запускаем музыку и переходим на ввод кода.
+       ============================================================ */
+    startBtn.addEventListener("click", () => {
+      // Воспроизведение разрешено, т.к. это ответ на клик пользователя.
+      // .catch на случай отсутствия файла — сайт не сломается.
+      bgMusic.play().catch(() => {});
+
+      transition(stage1, stage2, () => {
+        codeInput.focus(); // сразу фокус в поле ввода
+      });
+    });
+
+    /* ============================================================
+       ЭТАП 2 — ввод и проверка кода
+       ============================================================ */
+    let stage3Started = false; // защита от двойного срабатывания
+
+    // Фильтруем ввод: оставляем только цифры, максимум 8 символов
+    codeInput.addEventListener("input", () => {
+      codeInput.value = codeInput.value.replace(/\D/g, "").slice(0, 8);
+
+      // Автопроверка при вводе последней (8-й) цифры
+      if (codeInput.value.length === 8) {
+        checkCode();
+      }
+    });
+
+    // Проверка по Enter (с учётом CJK-композиции IME)
+    codeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !(e.nativeEvent?.isComposing ?? e.isComposing) && e.keyCode !== 229) {
+        checkCode();
+      }
+    });
+
+    function checkCode() {
+      if (stage3Started) return;
+
+      if (codeInput.value === CORRECT_CODE) {
+        stage3Started = true;
+        codeInput.blur();
+        transition(stage2, stage3, startFinale);
+      } else {
+        // Неверный код: тряска и очистка, без сообщений — тишина и загадка
+        codeInput.classList.add("shake");
+        setTimeout(() => {
+          codeInput.classList.remove("shake");
+          codeInput.value = "";
+        }, 450);
+      }
+    }
+
+    /* ============================================================
+       ЭТАП 3 — финальная сцена
+       1) звук reveal.mp3
+       2) фото проявляется (fade-in + scale 0.9 → 1)
+       3) через FLIP_DELAY карточка переворачивается (rotateY 180°)
+       4) снизу выезжает блок со ссылкой и кнопкой "Скопировать"
+       ============================================================ */
+    function startFinale() {
+      // Звуковой эффект (не ломаемся, если файла нет)
+      new Audio(REVEAL_SRC).play().catch(() => {});
+
+      // Проявление карточки
+      card.classList.add("revealed");
+
+      // Переворот через заданную задержку
+      setTimeout(() => {
+        card.classList.add("flipped");
+
+        // Блок со ссылкой появляется чуть позже переворота
+        setTimeout(() => {
+          linkBox.classList.add("visible");
+        }, 900);
+      }, FLIP_DELAY);
+    }
+
+    /* ============================================================
+       Кнопка "Скопировать" — копирует ссылку в буфер обмена
+       ============================================================ */
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(YOUTUBE_LINK);
+      } catch {
+        // Запасной вариант для старых браузеров / http
+        const ta = document.createElement("textarea");
+        ta.value = YOUTUBE_LINK;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+
+      // Кратковременная надпись "Скопировано!"
+      const original = copyBtn.textContent;
+      copyBtn.textContent = "Скопировано!";
+      copyBtn.disabled = true;
+      setTimeout(() => {
+        copyBtn.textContent = original;
+        copyBtn.disabled = false;
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
